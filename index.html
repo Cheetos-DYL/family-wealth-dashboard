@@ -248,8 +248,9 @@ function renderGoals(){
   const el=document.getElementById('goals');
   if(!state.goals.length){el.innerHTML=`<div class="muted small" style="margin-bottom:8px">${T('연간 목표가 없습니다. 목표 순자산을 설정하면 진행률과 필요 월 적립액이 계산됩니다.','No annual goals yet. Set a target and progress + required monthly saving will be calculated.')}</div>`;}
   el.innerHTML=state.goals.map((g,i)=>{
-    const last=latestMonth();const cur=last&&last.m.slice(0,4)==g.year?monthTotal(last):null;
-    const prog=g.target>0&&cur!=null?pct(cur,g.target):null;
+    const last=latestMonth();const live=last&&last.m.slice(0,4)==g.year?monthTotal(last):null;
+    const act=g.actual!=null?g.actual:live;
+    const prog=act!=null&&g.target>0?pct(act,g.target):null;
     return `<div class="goal-item">
       <div class="row">
         <b>${g.year}${T('년','')}</b>
@@ -258,7 +259,7 @@ function renderGoals(){
         <button class="small danger" data-act="del-goal" data-i="${i}">✕</button>
       </div>
       ${prog!=null?`<div class="bar" style="margin-top:6px"><div style="width:${Math.min(prog,100)}%;background:${prog>=100?'var(--ok)':'var(--acc)'}"></div></div>
-      <div class="small muted" style="margin-top:3px">${T('현재','Now')} £${fmt(cur)} · ${prog.toFixed(1)}% ${T('도달','reached')}</div>`:`<div class="small muted" style="margin-top:3px">${T('해당 연도 데이터 없음','No data for that year')}</div>`}
+      <div class="small muted" style="margin-top:3px">${g.actual!=null?T('실제','Actual'):T('현재','Now')} £${fmt(act)} · ${prog.toFixed(1)}% ${T('달성','achieved')}</div>`:`<div class="small muted" style="margin-top:3px">${T('해당 연도 데이터 없음','No data for that year')}</div>`}
     </div>`;}).join('');
   const row=`<div class="row" style="margin-top:6px">
     <input type="number" id="goalYear" placeholder="${T('연도 (2027)','Year (2027)')}" style="width:90px">
