@@ -78,6 +78,7 @@
   <div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <h2 style="margin:0">🗓 월별 기록</h2>
+      <label class="small" style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--mut)"><input type="checkbox" id="investFilter"> 투자 순익 (일회성 제외)</label>
       <button class="primary small" id="addMonthBtn">+ 새 월 추가</button>
     </div>
     <div id="monthsTable"></div>
@@ -193,7 +194,9 @@ function renderKpis(){
   const el=document.getElementById('kpis');
   if(!last){el.innerHTML='<div class="kpi" style="grid-column:1/-1"><div class="lbl">데이터 없음</div><div class="val">-</div></div>';return;}
   const prev=s[s.length-2];
-  const delta=prev?monthTotal(last)-monthTotal(prev):null;
+  const filt=document.getElementById('investFilter')&&document.getElementById('investFilter').checked;
+  const deltaRaw=prev?monthTotal(last)-monthTotal(prev):null;
+  const delta=(filt&&deltaRaw!=null)?deltaRaw-(last.contribution||0)-(last.windfall||0):deltaRaw;
   const deltaPct=prev?(delta/monthTotal(prev))*100:null;
   const year=last.m.slice(0,4);const y0=s.find(m=>m.m.slice(0,4)===year);
   const ytd=y0?monthTotal(last)-monthTotal(y0):null;
@@ -210,7 +213,7 @@ function renderKpis(){
   }
   el.innerHTML=`
     <div class="kpi"><div class="lbl">순자산 (${last.m})</div><div class="val">£${fmt(monthTotal(last))}</div><div class="sub2 muted">${fmtKrw(monthKrw(last))}</div></div>
-    <div class="kpi"><div class="lbl">전월 대비</div><div class="val ${delta==null?'flat':signCls(delta)}">${delta==null?'-':(delta>0?'+':'')+'£'+fmt(delta)+(deltaPct==null?'':` (${deltaPct>0?'+':''}${deltaPct.toFixed(2)}%)`)}</div><div class="sub2 muted">${prev?prev.m:'-'}</div></div>
+    <div class="kpi"><div class="lbl">${filt?'투자 순익 (전월, 일회성 제외)':'전월 대비'}</div><div class="val ${delta==null?'flat':signCls(delta)}">${delta==null?'-':(delta>0?'+':'')+'£'+fmt(delta)+(deltaPct==null?'':` (${deltaPct>0?'+':''}${deltaPct.toFixed(2)}%)`)}</div><div class="sub2 muted">${prev?prev.m:'-'}</div></div>
     <div class="kpi"><div class="lbl">연초 대비 (YTD)</div><div class="val ${signCls(ytd)}">${ytd>0?'+':''}£${fmt(ytd)}</div><div class="sub2 muted">${ytdPct>0?'+':''}${ytdPct.toFixed(2)}%</div></div>
     <div class="kpi">${goalHtml||'<div class="lbl">${year} 목표</div><div class="val small" style="font-size:13px;font-weight:500;color:var(--mut)">미설정 — 아래에서 추가</div>'}</div>`;
 }
@@ -276,10 +279,12 @@ function barChart(pts){
 function renderMonthsTable(){
   const el=document.getElementById('monthsTable');
   const s=sortedMonths();
-  el.innerHTML=`<div class="tbl-wrap"><table><colgroup><col style="width:64px"><col style="width:90px"><col style="width:105px"><col style="width:82px"><col style="width:70px"></colgroup><thead><tr><th>월</th><th class="num">GBP</th><th class="num">KRW</th><th class="num">MoM £</th><th class="num">MoM %</th><th>메모</th></tr></thead><tbody>`+
+  const filt=document.getElementById('investFilter')&&document.getElementById('investFilter').checked;
+  el.innerHTML=`<div class="tbl-wrap"><table><colgroup><col style="width:64px"><col style="width:90px"><col style="width:105px"><col style="width:82px"><col style="width:70px"></colgroup><thead><tr><th>월</th><th class="num">GBP</th><th class="num">KRW</th><th class="num">${filt?'순익 £':'MoM £'}</th><th class="num">${filt?'순익 %':'MoM %'}</th><th>메모</th></tr></thead><tbody>`+
   s.map((m,i)=>{
     const prev=s[i-1];
-    const d=prev?monthTotal(m)-monthTotal(prev):null;
+    const raw=prev?monthTotal(m)-monthTotal(prev):null;
+    const d=filt&&raw!=null?raw-(m.contribution||0)-(m.windfall||0):raw;
     const dp=prev&&monthTotal(prev)?(d/monthTotal(prev))*100:null;
     const sel=editing===m.m?' style="background:#eff6ff"':'';
     return `<tr class="mrow" data-m="${m.m}"${sel}><td>${m.m}</td><td class="num">${fmt(monthTotal(m))}</td><td class="num">${fmtKrw(monthKrw(m))}</td><td class="num ${d==null?'muted':signCls(d)}">${d==null?'-':(d>0?'+':'')+fmt(d)}</td><td class="num ${dp==null?'muted':signCls(dp)}">${dp==null?'-':(dp>0?'+':'')+dp.toFixed(2)+'%'}</td><td class="note-cell">${esc(m.notes||'')}</td></tr>`;
@@ -350,6 +355,7 @@ function openEditor(mkey){
       <div><label>KRW/GBP 환율</label><input type="number" step="any" data-f="krw" value="${m.fx&&m.fx.krw!=null?m.fx.krw:''}" placeholder="${FX_DEFAULT.krw}"></div>
       <div><label>USD/GBP 환율</label><input type="number" step="any" data-f="usd" value="${m.fx&&m.fx.usd!=null?m.fx.usd:''}" placeholder="${FX_DEFAULT.usd}"></div>
       <div><label>순입금 £ (입금-출금, 선택)</label><input type="number" step="any" data-f="contribution" value="${contrib}" placeholder="0"></div>
+      <div><label>일회성 유입 £ (상속/선물 등)</label><input type="number" step="any" data-f="windfall" value="${m.windfall==null?'':m.windfall}" placeholder="0"></div>
     </div>
     ${isDetailed?`<div style="margin-bottom:6px">${acctRows}<button class="small" data-act="add-acct">+ 계좌 추가</button></div>`
       :`<div class="row" style="margin-bottom:8px"><label style="width:100%">총 순자산 £</label><input type="number" step="any" data-f="gbp" value="${m.gbp}" style="max-width:200px"></div>`}
@@ -367,10 +373,11 @@ function updateMktNote(){
   const m=state.months.find(x=>x.m===editing);if(!m)return;
   const el=document.getElementById('mktNote');if(!el)return;
   const s=sortedMonths();const i=s.findIndex(x=>x.m===m.m);
-  if(i>0&&m.contribution!=null){
+  if(i>0&&(m.contribution!=null||m.windfall!=null)){
     const delta=monthTotal(m)-monthTotal(s[i-1]);
-    const mkt=delta-m.contribution;
-    el.textContent=`총 변화 £${fmt(delta)} − 순입금 £${fmt(m.contribution)} = 시장 수익 £${fmt(mkt)} (${mkt>=0?'+':''}${fmt(mkt,0)}${mkt>=0?'':''})`;
+    const c=m.contribution||0,w=m.windfall||0;
+    const mkt=delta-c-w;
+    el.textContent=`총 변화 £${fmt(delta)} − 순입금 £${fmt(c)}${w?` − 일회성 £${fmt(w)}`:''} = 투자 순익 £${fmt(mkt)} (${mkt>=0?'+':''}${fmt(mkt,0)})`;
   }
 }
 function collectEditor(){
@@ -384,6 +391,7 @@ function collectEditor(){
   if(usd!=='')m.fx.usd=+usd;
   const c=g('contribution');
   m.contribution=c&&c.value!==''?+c.value:null;
+  const wf=g('windfall');if(wf)m.windfall=wf.value!==''?+wf.value:null;
   const nb=g('gbp');if(nb)m.gbp=+nb.value||0;
   const notes=g('notes');if(notes)m.notes=notes.value;
   if(m.accounts&&m.accounts.length){
@@ -433,11 +441,11 @@ document.addEventListener('click',e=>{
     return;
   }
   if(t.id==='exportCsvBtn'){
-    const rows=[['월','순자산 GBP','순자산 KRW','전월변화 GBP','전월변화율 %','순입금 GBP','메모']];
+    const rows=[['월','순자산 GBP','순자산 KRW','전월변화 GBP','전월변화율 %','순입금 GBP','일회성 GBP','메모']];
     const s=sortedMonths();
     s.forEach((m,i)=>{
       const prev=s[i-1];const total=monthTotal(m);const d=prev?total-monthTotal(prev):'';const dp=prev&&monthTotal(prev)?(d/monthTotal(prev))*100:'';
-      rows.push([m.m,total,monthKrw(m),d,dp,m.contribution==null?'':m.contribution,m.notes||'']);
+      rows.push([m.m,total,monthKrw(m),d,dp,m.contribution==null?'':m.contribution,m.windfall==null?'':m.windfall,m.notes||'']);
     });
     rows.push([]);rows.push(['월','소유자','자산유형','계좌명','잔액','통화','GBP 환산','유동성','상세']);
     const latest=latestMonth();
@@ -497,6 +505,7 @@ document.addEventListener('click',e=>{
   }
 });
 document.getElementById('editor').addEventListener('input',updateEditorTotal);
+document.getElementById('investFilter').addEventListener('change',()=>{renderMonthsTable();renderKpis();});
 document.getElementById('importFile').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
