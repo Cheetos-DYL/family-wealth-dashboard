@@ -297,7 +297,7 @@ function renderBreakdown(){
   const f=fxFor(m);
   const total=monthTotal(m);
   const byOwner={};const byCat={};let liq=0,ill=0;
-  m.accounts.forEach(a=>{const g=conv(+a.balance||0,a.currency,f);byOwner[a.owner]=(byOwner[a.owner]||0)+g;byCat[a.category]=(byCat[a.category]||0)+g;if(a.liquid)liq+=g;else ill+=g;});
+  m.accounts.forEach(a=>{const g=conv(+a.balance||0,a.currency,f);byOwner[a.owner]=(byOwner[a.owner]||0)+g;const cat=a.category==='Savings'?'Cash':a.category;byCat[cat]=(byCat[cat]||0)+g;if(a.liquid)liq+=g;else ill+=g;});
   if(byCat['Mortgage']){byCat['Real Estate']=(byCat['Real Estate']||0)+byCat['Mortgage'];delete byCat['Mortgage'];}
   const bars=(obj,labelFn,colorFn)=>{
     const entries=Object.entries(obj).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
