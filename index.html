@@ -53,6 +53,26 @@
   @media(max-width:520px){.acct-row{grid-template-columns:1fr 1fr 80px 70px}}
   .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:#eef2ff;color:#3730a3}
   .footer{color:var(--mut);font-size:11.5px;text-align:center;margin:16px 0 24px}
+  .acct-list{display:grid;gap:8px}
+  .acct-group{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+  .acct-group summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;min-height:48px}
+  .acct-group summary::-webkit-details-marker{display:none}
+  .acct-group summary::after{content:'⌄';color:var(--mut);font-size:18px;margin-left:2px;transition:transform .15s}
+  .acct-group[open] summary::after{transform:rotate(180deg)}
+  .acct-owner{font-weight:700;font-size:13px;flex:1}
+  .acct-summary{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+  .acct-summary small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+  .acct-items{padding:0 12px 4px}
+  .acct-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid #eef0f3;align-items:center}
+  .acct-name{font-size:12.5px;font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+  .acct-balance{font-size:13px;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .acct-change{grid-column:2;text-align:right;font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .acct-meta{font-size:10.5px;color:var(--mut);margin-left:5px;font-weight:400}
+  .acct-change .pos::before{content:'↑ ';font-weight:700}
+  .acct-change .neg::before{content:'↓ ';font-weight:700}
+  .acct-change .flat::before{content:'— '}
+  .acct-change .flat{color:var(--mut)}
+  @media(max-width:520px){.acct-list{gap:7px}.acct-group summary{padding:10px}.acct-items{padding:0 10px 3px}.acct-item{gap:2px 8px;padding:9px 0}.acct-name{font-size:12px}.acct-balance{font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -329,12 +349,26 @@ function renderBreakdown(){
   if(byCat['Mortgage']){byCat['Real Estate']=(byCat['Real Estate']||0)+byCat['Mortgage'];delete byCat['Mortgage'];}
   if(byOwner['Property']){const pn=byOwner['Property'];byOwner['Don']=(byOwner['Don']||0)+pn/2;byOwner['Shelly']=(byOwner['Shelly']||0)+pn/2;delete byOwner['Property'];}
   const prev=prevDetailed(m);
-  const acctRows=(m.accounts||[]).map(a=>{
-    const val=conv(+a.balance||0,a.currency,f);
-    const pb=prev?((prev.accounts||[]).find(p=>p.name===a.name)||{}).balance:null;
-    const d=pb!=null?val-conv(+pb||0,a.currency,fxFor(prev)):null;
-    const dp=d!=null&&conv(+pb||0,a.currency,fxFor(prev))?(d/conv(+pb||0,a.currency,fxFor(prev)))*100:null;
-    return `<div class="row" style="justify-content:space-between;margin-bottom:5px"><span class="small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(a.name)} <span class="muted">(${a.owner}${a.currency!=='GBP'?' · '+a.currency:''})</span></span><span class="small num" style="white-space:nowrap"><b>£${fmt(val)}</b>${d!=null?` <span class="${signCls(d)}">${d>0?'+':''}£${fmt(d)} (${dp>0?'+':''}${dp.toFixed(1)}%)</span>`:' <span class="muted">-</span>'}</span></div>`;
+  const owners=['Don','Shelly','Tae','Property'];
+  const ownerNames={Don:'Don',Shelly:T('와이프','Shelly'),Tae:'Tae',Property:T('부동산','Property')};
+  const ownerRows=owners.map(owner=>{
+    const rows=(m.accounts||[]).filter(a=>a.owner===owner);
+    if(!rows.length)return '';
+    const sum=rows.reduce((s,a)=>s+conv(+a.balance||0,a.currency,f),0);
+    const previous=prev?(prev.accounts||[]).filter(a=>a.owner===owner).reduce((s,a)=>s+conv(+a.balance||0,a.currency,fxFor(prev)),0):null;
+    const delta=previous==null?null:sum-previous;
+    const count=rows.length;
+    const entries=rows.map(a=>{
+      const val=conv(+a.balance||0,a.currency,f);
+      const p=prev?(prev.accounts||[]).find(x=>x.name===a.name):null;
+      const d=p?val-conv(+p.balance||0,a.currency,fxFor(prev)):null;
+      const dp=d!=null&&conv(+p.balance||0,a.currency,fxFor(prev))?d/conv(+p.balance||0,a.currency,fxFor(prev))*100:null;
+      const valueChange=d==null?`<span class="flat">${T('비교값 없음','no comparison')}</span>`:`<span class="${signCls(d)}">${d>0?'+':''}£${fmt(d)}${dp==null?'':` · ${dp>0?'+':''}${dp.toFixed(1)}%`}</span>`;
+      return `<div class="acct-item"><div class="acct-name">${esc(a.name)}<span class="acct-meta">${a.currency!=='GBP'?esc(a.currency):''}</span></div><div class="acct-balance">£${fmt(val)}</div><div class="acct-change">${valueChange}</div></div>`;
+    }).join('');
+    const change=delta==null?`<small>${count} ${T('계좌','accounts')}</small>`:`<small class="${signCls(delta)}">${delta>0?'+':''}£${fmt(delta)} ${T('전월 대비','vs prev')} · ${count} ${T('계좌','accounts')}</small>`;
+    const open=owner==='Don'||owner==='Property'?' open':'';
+    return `<details class="acct-group"${open}><summary><span class="acct-owner">${ownerNames[owner]}</span><span class="acct-summary"><b>£${fmt(sum)}</b>${change}</span></summary><div class="acct-items">${entries}</div></details>`;
   }).join('');
   const bars=(obj,labelFn,colorFn)=>{
     const entries=Object.entries(obj).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
@@ -344,7 +378,7 @@ function renderBreakdown(){
   const catColors={Cash:'#64748b',Savings:'#0ea5e9',Equities:'#2563eb',Commodities:'#f59e0b',Crypto:'#8b5cf6',Pension:'#059669','Real Estate':'#d97706',Mortgage:'#dc2626','Multi-Asset':'#14b8a6',Other:'#94a3b8'};
   el.innerHTML=`<div class="small muted" style="margin-bottom:6px">${T('소유자별','By owner')} (${m.m})${byOwner['Shelly']?` · ${T('부동산 5:5','property 50/50')}`:''}</div>${bars(byOwner,k=>k, k=>colors[k]||'#64748b')}
   <div class="small muted" style="margin:14px 0 6px">${T('유형별','By type')}</div>${bars(byCat,k=>catKor(k), (k,v)=>v<0?'#dc2626':(catColors[k]||'#94a3b8'))}
-  <div class="small muted" style="margin:14px 0 6px">${T('계좌별 (전월 대비)','Per account (vs prev month)')}</div>${acctRows||`<div class="muted small">${T('계좌별 입력된 월이 없습니다.','No account-level month data.')}</div>`}
+  <div class="small muted" style="margin:14px 0 7px">${T('계좌별 전월 비교','Per account vs previous month')} <span class="muted">· ${T('소유자별로 펼쳐 보기','expand by owner')}</span></div><div class="acct-list">${ownerRows||`<div class="muted small">${T('계좌별 입력된 월이 없습니다.','No account-level month data.')}</div>`}</div>
   <div class="row" style="margin-top:10px"><span class="pill">${T('유동성','Liquid')}: £${fmt(liq)} (${(liq/total*100).toFixed(1)}%)</span><span class="pill">${T('비유동','Illiquid')}: £${fmt(ill)} (${(ill/total*100).toFixed(1)}%)</span></div>`;
 }
 
